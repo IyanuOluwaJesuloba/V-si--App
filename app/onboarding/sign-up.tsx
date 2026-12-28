@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Sign-up screen — elegant, calm, never transactional.
  * Pseudonym option is surfaced here as a first-class choice.
  */
@@ -10,6 +10,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,8 +50,15 @@ export default function SignUpScreen() {
   };
 
   const handleGoogle = async () => {
-    await signInWithGoogle();
-    // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    try {
+      await signInWithGoogle();
+      // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    } catch (error) {
+      Alert.alert(
+        'Google Sign In Failed',
+        error instanceof Error ? error.message : 'Unable to sign in with Google. Please try again.'
+      );
+    }
   };
 
   return (
@@ -111,7 +119,7 @@ export default function SignUpScreen() {
                 },
               ]}
             >
-              <View>
+              <View style={styles.pseudonymText}>
                 <VText variant="bodySmall" weight="medium" color={colors.text}>
                   Use a pseudonym
                 </VText>
@@ -131,7 +139,7 @@ export default function SignUpScreen() {
                   style={[
                     styles.toggleKnob,
                     {
-                      transform: [{ translateX: usePseudonym ? 18 : 2 }],
+                      transform: [{ translateX: usePseudonym ? 21 : 3 }],
                       backgroundColor: Colors.ivory,
                     },
                   ]}
@@ -234,15 +242,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radii.lg,
     borderWidth: 1,
+  },
+  pseudonymText: {
+    flex: 1,
+    gap: 2,
   },
   toggle: {
     width: 42,
     height: 24,
     borderRadius: 12,
     justifyContent: 'center',
+    flexShrink: 0,
   },
   toggleKnob: {
     width: 18,

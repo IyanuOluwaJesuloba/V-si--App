@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,13 +25,27 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
 
   const handleSignIn = async () => {
-    await signInWithEmail(email, password);
-    // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    try {
+      await signInWithEmail(email, password);
+      // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    } catch (error) {
+      Alert.alert(
+        'Sign In Failed',
+        error instanceof Error ? error.message : 'Unable to sign in. Please try again.'
+      );
+    }
   };
 
   const handleGoogle = async () => {
-    await signInWithGoogle();
-    // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    try {
+      await signInWithGoogle();
+      // Don't navigate here - let _layout.tsx handle routing based on onboarding status
+    } catch (error) {
+      Alert.alert(
+        'Google Sign In Failed',
+        error instanceof Error ? error.message : 'Unable to sign in with Google. Please try again.'
+      );
+    }
   };
 
   return (

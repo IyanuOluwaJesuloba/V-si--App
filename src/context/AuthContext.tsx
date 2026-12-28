@@ -5,9 +5,67 @@
  */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { makeRedirectUri } from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { User, AuthState } from '../types';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const redirectTo = makeRedirectUri({
+  scheme: 'visio',
+});
+
+function parseOAuthParams(url: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  const [, afterQuestion = ''] = url.split('?');
+  const [queryPart, hashFromQuery = ''] = afterQuestion.split('#');
+  const hashPart = hashFromQuery || (url.includes('#') ? url.split('#')[1] ?? '' : '');
+
+  for (const segment of [queryPart, hashPart]) {
+    if (!segment) continue;
+    for (const pair of segment.split('&')) {
+      if (!pair) continue;
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = decodeURIComponent(pair.slice(0, eqIdx).replace(/\+/g, ' '));
+      const val = decodeURIComponent(pair.slice(eqIdx + 1).replace(/\+/g, ' '));
+      params[key] = val;
+    }
+  }
+  return params;
+}
+
+async function createSessionFromUrl(url: string): Promise<Session | null> {
+  const params = parseOAuthParams(url);
+
+  if (params.errorCode) {
+    throw new Error(params.errorCode);
+  }
+
+  if (params.error_description || params.error) {
+    throw new Error(params.error_description || params.error);
+  }
+
+  if (params.code) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
+    if (error) throw error;
+    return data.session;
+  }
+
+  const { access_token, refresh_token } = params;
+  if (!access_token) {
+    throw new Error('Authentication did not return a session token.');
+  }
+
+  const { data, error } = await supabase.auth.setSession({
+    access_token,
+    refresh_token: refresh_token ?? '',
+  });
+  if (error) throw error;
+  return data.session;
+}
 
 type AuthContextValue = AuthState & {
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -69,17 +127,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = async () => {
     setIsLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-    });
-    
-    if (error) {
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) {
+        throw new Error('Unable to start Google sign-in.');
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type === 'success' && result.url) {
+        const session = await createSessionFromUrl(result.url);
+        setUser(supabaseUserToAppUser(session));
+      }
+    } finally {
       setIsLoading(false);
-      throw error;
     }
-    
-    // Session will be set by onAuthStateChange listener
-    setIsLoading(false);
   };
 
   const signUp = async (email: string, password: string, displayName: string) => {
