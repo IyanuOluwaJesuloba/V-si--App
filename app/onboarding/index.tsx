@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Onboarding welcome screen.
  * The user's first impression of Vīsiō — it must feel like entering
  * a private gallery, not downloading another app.
@@ -10,14 +10,16 @@ import {
   Dimensions,
   Animated,
   StatusBar,
+  Pressable,
 } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { ArrowRight } from 'phosphor-react-native';
 import { VText } from '../../src/components/ui/Text';
-import { VButton } from '../../src/components/ui/Button';
 import { GoldDivider } from '../../src/components/ui/GoldDivider';
 import { BackgroundTexture } from '../../src/components/ui/BackgroundTexture';
-import { Colors, Spacing, Typography } from '../../src/constants/theme';
+import { Colors, Radii, Shadows, Spacing } from '../../src/constants/theme';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -122,20 +124,49 @@ export default function OnboardingWelcome() {
 
       {/* CTA */}
       <Animated.View style={[styles.cta, { opacity: ctaOpacity }]}>
-        <VButton
-          label="Begin"
-          variant="gold"
-          size="lg"
-          fullWidth
-          onPress={() => router.push('/onboarding/sign-up')}
-        />
-        <VButton
-          label="I already have an account"
-          variant="ghost"
-          size="md"
-          fullWidth
-          onPress={() => router.push('/onboarding/sign-in')}
-        />
+        <Pressable
+          onPress={async () => {
+            await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/onboarding/sign-up');
+          }}
+          style={({ pressed }) => [
+            styles.beginButton,
+            {
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+              opacity: pressed ? 0.92 : 1,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Begin"
+        >
+          <VText
+            variant="body"
+            weight="semibold"
+            color={Colors.navy}
+            style={styles.beginLabel}
+          >
+            Begin
+          </VText>
+          <ArrowRight size={17} color={Colors.navy} weight="regular" />
+        </Pressable>
+
+        <Pressable
+          onPress={async () => {
+            await Haptics.selectionAsync();
+            router.push('/onboarding/sign-in');
+          }}
+          style={({ pressed }) => [
+            styles.secondaryAction,
+            { opacity: pressed ? 0.65 : 1 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="I already have an account"
+        >
+          <VText variant="bodySmall" color={Colors.ivory + 'CC'} weight="medium">
+            I already have an account
+          </VText>
+        </Pressable>
+
         <VText
           variant="caption"
           color={Colors.ivory + '55'}
@@ -196,6 +227,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.md,
+  },
+  beginButton: {
+    height: 54,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.ivory,
+    borderWidth: 1,
+    borderColor: Colors.gold + '55',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    ...Shadows.md,
+  },
+  beginLabel: {
+    letterSpacing: 0.6,
+  },
+  secondaryAction: {
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   disclaimer: {
     marginTop: Spacing.xs,
