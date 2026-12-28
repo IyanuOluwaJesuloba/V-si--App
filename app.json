@@ -10,12 +10,21 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Vīsiō to access your photos to add imagery to your vision board.",
+          "cameraPermission": "Allow Vīsiō to access your camera to capture photos for your vision board.",
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0E1726",
+          "backgroundColor": "#1E2614",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 200
         }
       ]
     ],
@@ -25,7 +34,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0E1726",
+        "backgroundColor": "#1E2614",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -43,7 +52,13 @@
     "extra": {
       "router": {
         "origin": false,
-        "appRoot": "app"
+        "appRoot": "app",
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cfabcb9f-4b54-43a7-b2a1-69a741148709"
       }
     }
   }
