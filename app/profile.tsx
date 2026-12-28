@@ -12,6 +12,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import {
+  ArrowLeft,
+  CaretRight,
+  GearSix,
+  Moon,
+  PencilSimple,
+  Question,
+  Sun,
+  type Icon,
+} from 'phosphor-react-native';
 import { useTheme } from '../src/context/ThemeContext';
 import { useAuth } from '../src/context/AuthContext';
 import { resetOnboarding } from '../src/lib/onboarding';
@@ -93,26 +103,36 @@ function ProfileCard() {
 // ─── Menu item ────────────────────────────────────────────────────────────────
 
 type MenuItemProps = {
-  icon: string;
+  icon: Icon;
   label: string;
   onPress: () => void;
   destructive?: boolean;
 };
 
-function MenuItem({ icon, label, onPress, destructive }: MenuItemProps) {
+function MenuItem({ icon: IconComponent, label, onPress, destructive }: MenuItemProps) {
   const { colors } = useTheme();
+  const iconColor = destructive ? Colors.error : colors.accent;
 
   return (
     <Pressable
-      style={[
+      style={({ pressed }) => [
         styles.menuItem,
-        { backgroundColor: colors.surface, ...Shadows.sm },
+        {
+          backgroundColor: colors.surface,
+          opacity: pressed ? 0.85 : 1,
+          ...Shadows.sm,
+        },
       ]}
       onPress={onPress}
     >
-      <VText variant="h3" style={styles.menuIcon}>
-        {icon}
-      </VText>
+      <View
+        style={[
+          styles.menuIconWrap,
+          { backgroundColor: destructive ? Colors.error + '1A' : Colors.goldDim },
+        ]}
+      >
+        <IconComponent size={19} color={iconColor} weight="regular" />
+      </View>
       <VText
         variant="body"
         weight="medium"
@@ -121,9 +141,7 @@ function MenuItem({ icon, label, onPress, destructive }: MenuItemProps) {
       >
         {label}
       </VText>
-      <VText variant="body" color={colors.textTertiary}>
-        →
-      </VText>
+      <CaretRight size={16} color={colors.textTertiary} weight="regular" />
     </Pressable>
   );
 }
@@ -225,9 +243,10 @@ export default function ProfileScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <VText variant="h3" color={colors.accent}>
-              ← Back
+          <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backRow}>
+            <ArrowLeft size={18} color={colors.accent} weight="regular" />
+            <VText variant="body" weight="medium" color={colors.accent}>
+              Back
             </VText>
           </Pressable>
           <VText variant="h1" serif weight="semibold" style={styles.title}>
@@ -244,12 +263,12 @@ export default function ProfileScreen() {
             ACCOUNT
           </VText>
           <MenuItem
-            icon="✏️"
+            icon={PencilSimple}
             label="Edit Profile"
             onPress={handleEditProfile}
           />
           <MenuItem
-            icon="⚙️"
+            icon={GearSix}
             label="Settings"
             onPress={handleSettings}
           />
@@ -260,7 +279,7 @@ export default function ProfileScreen() {
             PREFERENCES
           </VText>
           <MenuItem
-            icon={isDark ? '🌙' : '☀️'}
+            icon={isDark ? Moon : Sun}
             label={isDark ? 'Dark Mode' : 'Light Mode'}
             onPress={handleToggleTheme}
           />
@@ -271,7 +290,7 @@ export default function ProfileScreen() {
             SUPPORT
           </VText>
           <MenuItem
-            icon="❓"
+            icon={Question}
             label="Help & Support"
             onPress={handleHelp}
           />
@@ -313,6 +332,12 @@ const styles = StyleSheet.create({
   header: {
     paddingTop: Spacing.xl,
     gap: Spacing.md,
+  },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    alignSelf: 'flex-start',
   },
   title: {
     marginTop: Spacing.xs,
@@ -358,12 +383,17 @@ const styles = StyleSheet.create({
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md + 2,
     borderRadius: Radii.lg,
     gap: Spacing.md,
   },
-  menuIcon: {
-    width: 24,
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuLabel: {
     flex: 1,
