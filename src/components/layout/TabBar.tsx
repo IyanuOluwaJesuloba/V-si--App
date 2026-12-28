@@ -3,43 +3,45 @@
  * Five tabs: Today · Vision · Goals · Community · Explore
  */
 import React from 'react';
-import {
-  View,
-  Pressable,
-  StyleSheet,
-} from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Pressable, StyleSheet } from 'react-native';
+import type { BottomTabBarProps } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
+import {
+  SunHorizon,
+  Eye,
+  Target,
+  UsersThree,
+  Compass,
+  type Icon,
+} from 'phosphor-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 import { VText } from '../ui/Text';
 
-// SVG-free icons using Unicode/emoji as elegant stand-ins for Stage 1
-// (Will be replaced with custom SVG icons in a later pass)
-const TAB_ICONS: Record<string, { active: string; inactive: string }> = {
-  today:     { active: '◆', inactive: '◇' },
-  vision:    { active: '◉', inactive: '○' },
-  goals:     { active: '▲', inactive: '△' },
-  community: { active: '●', inactive: '○' },
-  explore:   { active: '✦', inactive: '✧' },
+type TabConfig = {
+  label: string;
+  IconComponent: Icon;
 };
 
-const TAB_LABELS: Record<string, string> = {
-  today:     'Today',
-  vision:    'Vision',
-  goals:     'Goals',
-  community: 'Community',
-  explore:   'Explore',
+const TAB_CONFIG: Record<string, TabConfig> = {
+  today: { label: 'Today', IconComponent: SunHorizon },
+  vision: { label: 'Vision', IconComponent: Eye },
+  goals: { label: 'Goals', IconComponent: Target },
+  community: { label: 'Community', IconComponent: UsersThree },
+  explore: { label: 'Explore', IconComponent: Compass },
 };
 
-const ROUTES = ['today', 'vision', 'goals', 'community', 'explore'] as const;
-
-export function VTabBar() {
+/**
+ * Renders the bottom tab bar using Phosphor icons and Expo Router tab state.
+ */
+export function VTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  insets,
+}: BottomTabBarProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const pathname = usePathname();
 
   return (
     <View
@@ -52,44 +54,66 @@ export function VTabBar() {
         },
       ]}
     >
-      {ROUTES.map((routeName) => {
-        const isFocused = pathname === `/(tabs)/${routeName}`;
-        const icon = TAB_ICONS[routeName];
-        const label = TAB_LABELS[routeName];
+      {state.routes.map((route, index) => {
+        const config = TAB_CONFIG[route.name];
+        if (!config) return null;
+
+        const isFocused = state.index === index;
+        const { options } = descriptors[route.key];
+        const { label, IconComponent } = config;
+        const tint = isFocused ? colors.accent : colors.textTertiary;
 
         const onPress = async () => {
           await Haptics.selectionAsync();
-          if (!isFocused) {
-            router.push(`/(tabs)/${routeName}` as any);
+
+          const event = emitter.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
+
+          if (!isFocused && !event.defaultPrevented) {
+            navigateToTab(route.key);
           }
+        };
+
+        const onLongPress = () => {
+          emitter.emit({
+            type: 'tabLongPress',
+            target: route.key,
+          });
         };
 
         return (
           <Pressable
-            key={routeName}
+            key={route.key}
             onPress={onPress}
+            onLongPress={onLongPress}
             style={styles.tab}
-            accessibilityRole="button"
+            hitSlop={4}
+            accessibilityRole="tab"
             accessibilityState={isFocused ? { selected: true } : {}}
-            accessibilityLabel={label}
+            accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
           >
-            <VText
+            <View
               style={[
-                styles.icon,
-                {
-                  color: isFocused ? colors.accent : colors.textTertiary,
-                  fontSize: isFocused ? 14 : 13,
-                },
+                styles.iconPill,
               ]}
             >
-              {isFocused ? icon.active : icon.inactive}
-            </VText>
+              <IconComponent
+                size={21}
+                color={tint}
+                weight={isFocused ? 'duotone' : 'regular'}
+              />
+            </View>
             <VText
-              variant="micro"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
               style={[
                 styles.tabLabel,
                 {
-                  color: isFocused ? colors.accent : colors.textTertiary,
+                  color: tint,
                   fontFamily: isFocused
                     ? Typography.fontSansSemiBold
                     : Typography.fontSans,
@@ -98,11 +122,6 @@ export function VTabBar() {
             >
               {label}
             </VText>
-            {isFocused && (
-              <View
-                style={[styles.activeIndicator, { backgroundColor: colors.accent }]}
-              />
-            )}
           </Pressable>
         );
       })}
@@ -115,25 +134,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
-    paddingTop: Spacing.xs,
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 2,
   },
-  icon: {
-    letterSpacing: 0,
+  iconPill: {
+    width: 48,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
-    textTransform: 'uppercase',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    top: -Spacing.sm,
-    width: 20,
-    height: 2,
-    borderRadius: 1,
-    opacity: 0.8,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.2,
+    textAlign: 'center',
   },
 });

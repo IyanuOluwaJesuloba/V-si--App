@@ -1,11 +1,11 @@
-﻿import React from 'react';
+import React from 'react';
 import { Tabs } from 'expo-router';
 import { VTabBar } from '../../src/components/layout/TabBar';
 
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={() => <VTabBar />}
+      tabBar={(props) => <VTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="today" />
