@@ -2,8 +2,7 @@
  * Root layout — loads fonts, provides theme and auth, controls routing.
  */
 import React, { useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { Stack, router, useRootNavigationState } from 'expo-router';
+import { Stack, router, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -20,21 +19,55 @@ import {
 
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
-import { getOnboardingState, getDiscoveryProgress } from '../src/lib/onboarding';
-import { Colors } from '../src/constants/theme';
+import { getOnboardingState } from '../src/lib/onboarding';
+import { WordmarkLoader } from '../src/components/ui/WordmarkLoader';
 
 // Keep splash on screen until fonts are ready
 SplashScreen.preventAutoHideAsync();
+
+type OnboardingState = {
+  isComplete: boolean;
+  hasSelectedEntryPoint: boolean;
+  entryPoint: string | null;
+};
+
+function resolveInitialRoute(
+  isAuthenticated: boolean,
+  onboardingState: OnboardingState | null
+) {
+  if (!isAuthenticated) {
+    return '/onboarding' as const;
+  }
+
+  if (!onboardingState) {
+    return null;
+  }
+
+  if (onboardingState.isComplete) {
+    return '/(tabs)/today' as const;
+  }
+
+  if (!onboardingState.hasSelectedEntryPoint) {
+    return '/onboarding/entry-point' as const;
+  }
+
+  if (onboardingState.entryPoint === 'know') {
+    return '/(tabs)/vision' as const;
+  }
+
+  if (onboardingState.entryPoint === 'rough' || onboardingState.entryPoint === 'discover') {
+    return '/discovery' as const;
+  }
+
+  return '/onboarding/entry-point' as const;
+}
 
 function AppNavigator() {
   const { colors } = useTheme();
   const { isAuthenticated, isLoading, user } = useAuth();
   const navState = useRootNavigationState();
-  const [onboardingState, setOnboardingState] = React.useState<{
-    isComplete: boolean;
-    hasSelectedEntryPoint: boolean;
-    entryPoint: string | null;
-  } | null>(null);
+  const pathname = usePathname();
+  const [onboardingState, setOnboardingState] = React.useState<OnboardingState | null>(null);
 
   console.log('========================================');
   console.log('=== APP NAVIGATOR RENDER ===');
@@ -59,61 +92,28 @@ function AppNavigator() {
 
   // Handle navigation based on auth and onboarding state
   useEffect(() => {
-    if (!navState?.key) return;
-    if (isLoading) return;
+    if (!navState?.key || isLoading) return;
 
-    console.log('[Navigation Check]', { 
-      isAuthenticated, 
-      user: user?.email,
-      onboardingState 
-    });
+    const target = resolveInitialRoute(isAuthenticated, onboardingState);
+    if (!target) return;
 
-    // Not authenticated - show welcome
-    if (!isAuthenticated) {
-      console.log('[Routing] → Welcome (not authenticated)');
-      router.replace('/onboarding');
-      return;
-    }
-
-    // Authenticated but onboarding state not loaded yet
-    if (!onboardingState) {
-      console.log('[Waiting] Onboarding state loading...');
-      return;
-    }
-
-    // Onboarding complete - go to main app
-    if (onboardingState.isComplete) {
-      console.log('[Routing] → Main app (onboarding complete)');
-      router.replace('/(tabs)/today');
-      return;
-    }
-
-    // Need to select entry point
-    if (!onboardingState.hasSelectedEntryPoint) {
-      console.log('[Routing] → Entry point selection');
-      router.replace('/onboarding/entry-point');
-      return;
-    }
-
-    // Entry point selected, resume journey
-    if (onboardingState.entryPoint === 'know') {
-      console.log('[Routing] → Vision board (knows vision)');
-      router.replace('/(tabs)/vision');
-    } else if (onboardingState.entryPoint === 'rough' || onboardingState.entryPoint === 'discover') {
-      console.log('[Routing] → Discovery journey');
-      router.replace('/discovery');
-    } else {
-      console.log('[Routing] → Entry point (fallback)');
-      router.replace('/onboarding/entry-point');
-    }
+    console.log('[Routing] →', target);
+    router.replace(target);
   }, [isAuthenticated, user, onboardingState, isLoading, navState?.key]);
 
+  // Redirect away from root ("/" / "visio:///") whenever it is visited directly
+  useEffect(() => {
+    if (!navState?.key || isLoading || pathname !== '/') return;
+
+    const target = resolveInitialRoute(isAuthenticated, onboardingState);
+    if (!target) return;
+
+    console.log('[Root Redirect] →', target);
+    router.replace(target);
+  }, [pathname, isAuthenticated, onboardingState, isLoading, navState?.key]);
+
   if (isLoading || (isAuthenticated && !onboardingState)) {
-    return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={Colors.gold} />
-      </View>
-    );
+    return <WordmarkLoader />;
   }
 
   return (
@@ -124,6 +124,7 @@ function AppNavigator() {
         animation: 'fade',
       }}
     >
+      <Stack.Screen name="index" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="discovery" />
@@ -159,12 +160,4 @@ export default function RootLayout() {
     </ThemeProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
